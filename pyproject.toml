@@ -3,6 +3,7 @@ name = "sus-py"
 version = "0.1.0"
 description = "Static analyzer for detecting suspicious Python code"
 authors = ["PerryLink <novelnexusai@outlook.com>"]
+license = "Apache-2.0"
 readme = "README.md"
 packages = [{include = "sus_py", from = "src"}]
 
