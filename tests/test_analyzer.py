@@ -51,3 +51,47 @@ def test_moderate_rules():
     code = "import os"
     issues = analyze_code(code, MODERATE_RULES)
     assert len(issues) == 0  # os not in MODERATE_RULES
+
+
+def test_moderate_detects_from_import_call():
+    """A from-imported dangerous function must be caught in default (moderate) mode."""
+    code = "from os import system\nsystem('rm -rf /')\n"
+    issues = analyze_code(code, MODERATE_RULES)
+    calls = [issue for issue in issues if issue['type'] == 'call']
+    assert len(calls) == 1
+    assert calls[0]['name'] == 'os.system'
+    assert calls[0]['severity'] == 'CRITICAL'
+
+
+def test_detect_from_import_alias_call():
+    """from-import aliases (from os import system as run) must resolve to the rule."""
+    code = "from os import system as run\nrun('rm -rf /')\n"
+    issues = analyze_code(code, MODERATE_RULES)
+    calls = [issue for issue in issues if issue['type'] == 'call']
+    assert len(calls) == 1
+    assert calls[0]['name'] == 'os.system'
+
+
+def test_detect_import_alias_call():
+    """Module import aliases (import os as operating) must resolve to the rule."""
+    code = "import os as operating\noperating.system('ls')\n"
+    issues = analyze_code(code, MODERATE_RULES)
+    calls = [issue for issue in issues if issue['type'] == 'call']
+    assert len(calls) == 1
+    assert calls[0]['name'] == 'os.system'
+
+
+def test_strict_reports_from_import_and_call():
+    """Strict mode reports the dangerous import together with the resolved call."""
+    code = "from os import system\nsystem('rm -rf /')\n"
+    issues = analyze_code(code, STRICT_RULES)
+    assert {issue['type'] for issue in issues} == {'import', 'call'}
+    assert any(issue['name'] == 'os.system' for issue in issues)
+
+
+def test_from_imported_safe_function_not_flagged():
+    """Importing a harmless function from a dangerous module must not be reported
+    unless that function is actually called and matches a rule."""
+    code = "from os import getcwd\ngetcwd()\n"
+    issues = analyze_code(code, MODERATE_RULES)
+    assert issues == []
